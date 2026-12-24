@@ -168,6 +168,23 @@ test("cli-version cannot be a URL, git or file source", () => {
   }
 })
 
+test("cli-version is checked as a whole value: a line break cannot hide a bad line", () => {
+  for (const v of ["1.0.0\nlatest", "latest\n--foo", "7.3.1\nfile:../x", "1.0.0\r\nhttps://evil.example/x.tgz", "\n1.0.0\nx y"]) {
+    const r = runAction({ INPUT_CLI_VERSION: v })
+    assert.notEqual(r.status, 0, `accepted ${JSON.stringify(v)}`)
+    assert.deepEqual(r.lines, [], `ran something for ${JSON.stringify(v)}: ${r.lines.join("|")}`)
+  }
+})
+
+test("a trailing line break or blank after the version is ignored", () => {
+  for (const v of ["7.3.1\n", "7.3.1 ", "7.3.1\r\n"]) {
+    const r = runAction({ INPUT_CLI_VERSION: v })
+    assert.equal(r.status, 0, `${JSON.stringify(v)}: ${r.stderr}`)
+    assert.ok(r.cliCall, "the CLI was not started")
+    assert.ok(!/::warning::.*not an exact version/.test(r.stderr + r.stdout), `${JSON.stringify(v)} flagged as not exact`)
+  }
+})
+
 // ---------------------------------------------------------------------------
 // SV-2: the CLI runs outside the caller's workspace configuration
 
