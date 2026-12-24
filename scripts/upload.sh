@@ -17,17 +17,24 @@ if [ -z "${cli_version}" ]; then
   cli_version="$(node -p "require(process.argv[1]).dependencies['@snapvisor/cli']" "${ACTION_PATH}/cli/package.json")"
 fi
 
+# Trailing blanks and line breaks (for example from a YAML block scalar) are not part of the version.
+while [[ "${cli_version}" == *[[:space:]] ]]; do cli_version="${cli_version%?}"; done
+
 # `cli-version` is always appended to the package name below, so it must be a
 # plain version, range or dist-tag. A value with ":" or "/" could otherwise turn
-# the spec into a git, file or URL source.
-if ! printf '%s' "${cli_version}" | grep -Eq '^[0-9A-Za-z._+^~*<>=-]+$'; then
+# the spec into a git, file or URL source. The whole value must match: bash anchors
+# `^` and `$` to the whole string, so a value with a line break cannot pass because
+# one of its lines looks right.
+version_re='^[0-9A-Za-z._+^~*<>=-]+$'
+exact_re='^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$'
+if [[ ! "${cli_version}" =~ ${version_re} ]]; then
   echo "::error::'cli-version' must be an npm version, version range or dist-tag (letters, digits and . _ + ^ ~ * < > = - only)." >&2
   exit 1
 fi
 
 bundled_version="$(node -p "require(process.argv[1]).dependencies['@snapvisor/cli']" "${ACTION_PATH}/cli/package.json")"
 
-if ! printf '%s' "${cli_version}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$'; then
+if [[ ! "${cli_version}" =~ ${exact_re} ]]; then
   echo "::warning::cli-version '${cli_version}' is not an exact version, so the CLI that runs can change between builds. Use an exact version such as ${bundled_version}." >&2
 fi
 
