@@ -10,6 +10,15 @@ permissions:
   contents: read
 
 jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Offline tests (no secrets, no network)
+        run: node --test test/action.test.mjs
+
   upload:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -33,9 +42,11 @@ jobs:
           build-name: action-e2e
 
       - name: Assert a build URL was produced
+        env:
+          BUILD_URL: ${{ steps.snapvisor.outputs.build-url }}
         run: |
           set -euo pipefail
-          url='${{ steps.snapvisor.outputs.build-url }}'
+          url="${BUILD_URL}"
           echo "build-url=${url}"
           if [ -z "${url}" ]; then
             echo "::error::Snapvisor action did not produce a build-url output." >&2

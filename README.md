@@ -29,7 +29,11 @@ jobs:
           token: ${{ secrets.ARGOS_TOKEN }}
           directory: ./screenshots
 
-      - run: echo "Build ${{ steps.snapvisor.outputs.build-url }}"
+      # Pass outputs to scripts through env:, never by writing ${{ ... }} into run:.
+      - name: Print build URL
+        env:
+          BUILD_URL: ${{ steps.snapvisor.outputs.build-url }}
+        run: echo "Build ${BUILD_URL}"
 ```
 
 ## Inputs
@@ -43,13 +47,25 @@ jobs:
 | `parallel-total`   | No       |          | Total number of parallel nodes being run.                                     |
 | `parallel-nonce`   | No       |          | Unique ID shared by all nodes of a parallel build.                            |
 | `reference-branch` | No       |          | Branch used as the baseline for screenshot comparison.                        |
-| `cli-version`      | No       | `latest` | Version of `@snapvisor/cli` to run (npm dist-tag or version).                 |
+| `cli-version`      | No       | `7.3.1`  | Version of `@snapvisor/cli` to run. See [CLI version](#cli-version).          |
 
 ## Outputs
 
 | Output      | Description                                       |
 | ----------- | ------------------------------------------------- |
 | `build-url` | URL of the Snapvisor build created by the upload. |
+
+## CLI version
+
+The action runs an exact, pinned version of `@snapvisor/cli` (the `cli-version`
+default), installed from the lockfile in [`cli/`](./cli) into a temporary
+directory outside your workspace with install scripts disabled. A `.npmrc` or a
+`node_modules/.bin` inside your repository does not affect which CLI runs.
+
+You can set `cli-version` to another exact version, a range or a dist-tag. Values
+that are not an exact version (for example `latest`) still work, but the action
+prints a warning because the CLI can then change between builds. Git, URL and
+file sources are rejected. The directory is passed to the CLI after `--`.
 
 ## Environment variables (drop-in compat with Argos)
 

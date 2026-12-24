@@ -33,9 +33,12 @@ inputs:
     description: Branch used as the baseline for screenshot comparison.
     required: false
   cli-version:
-    description: Version of @snapvisor/cli to run (npm dist-tag or version).
+    description: >-
+      Version of @snapvisor/cli to run. Defaults to the exact version this
+      release of the action was tested with. A dist-tag such as "latest" still
+      works but is not pinned, and the action prints a warning for it.
     required: false
-    default: latest
+    default: "7.3.1"
 
 outputs:
   build-url:
@@ -56,36 +59,4 @@ runs:
         INPUT_PARALLEL_NONCE: ${{ inputs.parallel-nonce }}
         INPUT_REFERENCE_BRANCH: ${{ inputs.reference-branch }}
         INPUT_CLI_VERSION: ${{ inputs.cli-version }}
-      run: |
-        set -euo pipefail
-
-        if [ -z "${INPUT_DIRECTORY}" ]; then
-          echo "::error::'directory' input is required." >&2
-          exit 1
-        fi
-
-        flags=()
-        [ -n "${INPUT_BUILD_NAME}" ]      && flags+=(--build-name "${INPUT_BUILD_NAME}")
-        [ "${INPUT_PARALLEL}" = "true" ]  && flags+=(--parallel)
-        [ -n "${INPUT_PARALLEL_TOTAL}" ]  && flags+=(--parallel-total "${INPUT_PARALLEL_TOTAL}")
-        [ -n "${INPUT_PARALLEL_NONCE}" ]  && flags+=(--parallel-nonce "${INPUT_PARALLEL_NONCE}")
-        [ -n "${INPUT_REFERENCE_BRANCH}" ] && flags+=(--reference-branch "${INPUT_REFERENCE_BRANCH}")
-
-        log="$(mktemp)"
-        echo "Running: npx --yes @snapvisor/cli@${INPUT_CLI_VERSION} upload ${flags[*]} \"${INPUT_DIRECTORY}\""
-
-        # The CLI prints "Build created: <url>" to stderr via its spinner; capture both streams.
-        npx --yes "@snapvisor/cli@${INPUT_CLI_VERSION}" upload "${flags[@]}" "${INPUT_DIRECTORY}" 2>&1 | tee "${log}"
-
-        build_url="$(grep -oE 'https?://[^[:space:]]+/builds/[0-9]+' "${log}" | head -n1 || true)"
-        echo "build-url=${build_url}" >> "${GITHUB_OUTPUT}"
-
-        if [ -n "${build_url}" ]; then
-          echo "Snapvisor build: ${build_url}"
-          {
-            echo "### Snapvisor"
-            echo "Build: ${build_url}"
-          } >> "${GITHUB_STEP_SUMMARY}"
-        else
-          echo "::warning::Could not parse a build URL from the Snapvisor CLI output." >&2
-        fi
+      run: bash "${GITHUB_ACTION_PATH}/scripts/upload.sh"
